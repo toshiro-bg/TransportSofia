@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sofia Public Transport Tracker</title>
+
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f5f5f5;
+        }
+
+        #map {
+            height: 600px;
+            width: 100%;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .info-panel {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            margin-top: 20px;
+        }
+
+        .route-legend {
+            background: white;
+            border-radius: 10px;
+            padding: 15px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .route-item {
+            padding: 8px;
+            margin: 5px 0;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        .route-item:hover {
+            background-color: #f0f0f0;
+        }
+
+        .route-bus { border-left: 4px solid #007bff; }
+        .route-tram { border-left: 4px solid #28a745; }
+        .route-trolley { border-left: 4px solid #ffc107; }
+        .route-metro { border-left: 4px solid #dc3545; }
+
+        .navbar {
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .arrival-time {
+            padding: 10px;
+            margin: 5px 0;
+            background: #f8f9fa;
+            border-radius: 5px;
+            border-left: 4px solid #007bff;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+        }
+
+        .spinner-border {
+            width: 3rem;
+            height: 3rem;
+        }
+
+        .metro-station {
+            cursor: pointer;
+            padding: 8px;
+            margin: 5px 0;
+            background: #f8f9fa;
+            border-radius: 5px;
+            border-left: 4px solid #dc3545;
+        }
+
+        .metro-station:hover {
+            background: #e9ecef;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="#">
+                <i class="fas fa-bus"></i> Sofia Public Transport Tracker
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link active" href="#"><i class="fas fa-map"></i> Map</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#"><i class="fas fa-subway"></i> Metro</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#"><i class="fas fa-clock"></i> Live Times</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="container-fluid mt-4">
+        <div class="row">
+            <!-- Left Sidebar - Controls -->
+            <div class="col-md-3">
+                <div class="route-legend">
+                    <h5><i class="fas fa-filter"></i> Filters</h5>
+                    <hr>
+
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="showBuses" checked>
+                        <label class="form-check-label" for="showBuses">
+                            <i class="fas fa-bus text-primary"></i> Buses
+                        </label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="showTrams" checked>
+                        <label class="form-check-label" for="showTrams">
+                            <i class="fas fa-train text-success"></i> Trams
+                        </label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="showTrolleys" checked>
+                        <label class="form-check-label" for="showTrolleys">
+                            <i class="fas fa-bus-alt text-warning"></i> Trolleybuses
+                        </label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="showMetro" checked>
+                        <label class="form-check-label" for="showMetro">
+                            <i class="fas fa-subway text-danger"></i> Metro
+                        </label>
+                    </div>
+
+                    <hr>
+
+                    <h6><i class="fas fa-search"></i> Find Stop</h6>
+                    <div class="input-group mb-3">
+                        <input type="text" class="form-control" id="stopCodeInput" placeholder="Enter stop code">
+                        <button class="btn btn-primary" type="button" id="searchStopBtn">
+                            <i class="fas fa-search"></i>
+                        </button>
+                    </div>
+
+                    <button class="btn btn-success w-100 mb-2" id="loadRoutesBtn">
+                        <i class="fas fa-route"></i> Load Routes
+                    </button>
+
+                    <button class="btn btn-danger w-100" id="loadMetroBtn">
+                        <i class="fas fa-subway"></i> Load Metro Stations
+                    </button>
+                </div>
+
+                <!-- Metro Stations List -->
+                <div class="route-legend mt-3" id="metroStationsPanel" style="display: none;">
+                    <h5><i class="fas fa-subway"></i> Metro Stations</h5>
+                    <hr>
+                    <div id="metroStationsList" style="max-height: 400px; overflow-y: auto;">
+                        <!-- Metro stations will be loaded here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Map -->
+            <div class="col-md-6">
+                <div id="map"></div>
+
+                <div class="info-panel">
+                    <h5><i class="fas fa-info-circle"></i> About</h5>
+                    <p class="mb-0">
+                        This application visualizes Sofia's public transport network in real-time.
+                        Click on routes to see details, search for stops using their 4-digit codes,
+                        or explore metro stations and their arrival times.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Right Sidebar - Arrivals -->
+            <div class="col-md-3">
+                <div class="route-legend">
+                    <h5><i class="fas fa-clock"></i> Arrivals</h5>
+                    <hr>
+                    <div id="arrivalsPanel">
+                        <p class="text-muted text-center">
+                            <i class="fas fa-arrow-left"></i> Search for a stop to see arrivals
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Route Information -->
+                <div class="route-legend mt-3" id="routeInfoPanel" style="display: none;">
+                    <h5><i class="fas fa-route"></i> Route Details</h5>
+                    <hr>
+                    <div id="routeInfo">
+                        <!-- Route details will be shown here -->
+                    </div>
+                </div>
+
+                <!-- Statistics -->
+                <div class="route-legend mt-3">
+                    <h5><i class="fas fa-chart-bar"></i> Statistics</h5>
+                    <hr>
+                    <div id="stats">
+                        <small class="text-muted">Routes loaded: <span id="routesCount">0</span></small><br>
+                        <small class="text-muted">Metro stations: <span id="metroCount">0</span></small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <!-- Custom JS -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
